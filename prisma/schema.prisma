@@ -1,0 +1,427 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AudienceType {
+  READER
+  WRITER
+  BOTH
+}
+
+enum ReadingFrequency {
+  DAILY
+  SEVERAL_TIMES_A_WEEK
+  WEEKLY
+  MONTHLY
+  RARELY
+}
+
+enum WritingExperience {
+  LESS_THAN_6_MONTHS
+  SIX_TO_12_MONTHS
+  ONE_TO_3_YEARS
+  THREE_TO_5_YEARS
+  OVER_5_YEARS
+}
+
+enum CompletedStoriesBand {
+  NONE
+  ONE_TO_2
+  THREE_TO_5
+  SIX_TO_10
+  MORE_THAN_10
+}
+
+enum WaitlistVerificationPurpose {
+  JOIN
+  MANAGE_PROFILE
+}
+
+enum AccessTokenPurpose {
+  COMPLETE_PROFILE
+  MANAGE_PROFILE
+}
+
+enum FoundingTrack {
+  READER
+  WRITER
+}
+
+enum FoundingAwardKind {
+  FOUNDING_READER_RECOGNITION
+  READER_EARLY_ACCESS_RECOGNITION
+  SPECIAL_READER_BADGE
+  FOUNDING_WRITER_RECOGNITION
+  WRITER_PRIORITY_CONSIDERATION
+  SPECIAL_WRITER_RECOGNITION
+}
+
+enum AwardSource {
+  REFERRAL_MILESTONE
+  MANUAL_ADMIN_ASSIGNMENT
+}
+
+enum UpdateStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum EmailCampaignStatus {
+  DRAFT
+  QUEUED
+  SENDING
+  SENT
+  FAILED
+}
+
+enum AnalyticsEventType {
+  LANDING_PAGE_VIEW
+  WAITLIST_FORM_STARTED
+  OTP_REQUESTED
+  EMAIL_VERIFIED
+  PROFILE_STARTED
+  PROFILE_COMPLETED
+  REFERRAL_LINK_VISITED
+  REFERRAL_QUALIFIED
+}
+
+// -----------------------------------------------------------------------------
+// Better Auth tables. Keep these model/field names aligned with the Better Auth
+// Prisma adapter. Regenerate/check them with `npx auth@latest generate` whenever
+// Better Auth configuration or plugins change.
+// -----------------------------------------------------------------------------
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Added by Better Auth Admin plugin.
+  role       String    @default("user")
+  banned     Boolean   @default(false)
+  banReason  String?
+  banExpires DateTime?
+
+  sessions       Session[]
+  accounts       Account[]
+  adminAuditLogs AdminAuditLog[] @relation("AdminAuditActor")
+  authoredUpdates UpdatePost[] @relation("UpdateAuthor")
+  createdCampaigns EmailCampaign[] @relation("CampaignCreator")
+  assignedAwards FoundingAward[] @relation("AwardAssigner")
+
+  @@map("user")
+}
+
+model Session {
+  id             String   @id
+  expiresAt      DateTime
+  token          String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  ipAddress      String?
+  userAgent      String?
+  userId         String
+  impersonatedBy String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId             String
+  userId                 String
+  accessToken            String?
+  refreshToken           String?
+  idToken                String?
+  accessTokenExpiresAt   DateTime?
+  refreshTokenExpiresAt  DateTime?
+  scope                  String?
+  password               String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// -----------------------------------------------------------------------------
+// Public waitlist. These records are NOT Better Auth users and do not represent
+// full Padi Pad reading/writing accounts.
+// -----------------------------------------------------------------------------
+model WaitlistMember {
+  id              String       @id @default(cuid())
+  email           String       @unique
+  audience        AudienceType
+  referralCode    String       @unique
+  emailVerifiedAt DateTime
+  firstName       String?
+  countryCode     String?      @db.VarChar(2)
+  countryName     String?
+
+  marketingConsent        Boolean   @default(false)
+  marketingConsentAt      DateTime?
+  marketingConsentVersion String?
+  unsubscribedAt          DateTime?
+
+  signupSource String?
+  utmSource    String?
+  utmMedium    String?
+  utmCampaign  String?
+
+  profileCompletedAt DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  readerProfile ReaderProfile?
+  writerProfile WriterProfile?
+
+  referralsSent     Referral[]          @relation("ReferralReferrer")
+  referralReceived  Referral?           @relation("ReferralReferred")
+  foundingAwards    FoundingAward[]
+  accessTokens      WaitlistAccessToken[]
+  accessSessions    WaitlistMemberSession[]
+  analyticsEvents   WaitlistAnalyticsEvent[]
+
+  @@index([audience, createdAt])
+  @@index([countryCode, createdAt])
+  @@index([marketingConsent, unsubscribedAt])
+  @@index([emailVerifiedAt])
+  @@map("waitlist_member")
+}
+
+model ReaderProfile {
+  id                    String           @id @default(cuid())
+  memberId              String           @unique
+  favoriteGenres        String[]         @default([])
+  readingFrequency      ReadingFrequency?
+  currentlyReadsWebNovels Boolean?
+  profileCompletedAt   DateTime?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  member WaitlistMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@map("reader_profile")
+}
+
+model WriterProfile {
+  id                    String               @id @default(cuid())
+  memberId              String               @unique
+  penName               String?
+  writingExperience     WritingExperience?
+  genresWritten         String[]             @default([])
+  completedStories      CompletedStoriesBand?
+  hasStoryReady         Boolean?
+  profileCompletedAt    DateTime?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+
+  member WaitlistMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@map("writer_profile")
+}
+
+// One active email-code record per email address. Store an HMAC/hash of the
+// code, never the six-digit code itself. The service enforces expiry/attempts.
+model WaitlistVerification {
+  id             String                       @id @default(cuid())
+  email          String                       @unique
+  purpose        WaitlistVerificationPurpose  @default(JOIN)
+  codeHash       String
+  audience       AudienceType
+  referralCode   String?
+  marketingConsent        Boolean @default(false)
+  marketingConsentAt      DateTime?
+  marketingConsentVersion String?
+  signupSource   String?
+  utmSource      String?
+  utmMedium      String?
+  utmCampaign    String?
+  attemptsUsed   Int                          @default(0)
+  resendCount    Int                          @default(0)
+  lastSentAt     DateTime                     @default(now())
+  expiresAt      DateTime
+  consumedAt     DateTime?
+  createdAt      DateTime                     @default(now())
+  updatedAt      DateTime                     @updatedAt
+
+  @@index([expiresAt])
+  @@index([email, purpose])
+  @@map("waitlist_verification")
+}
+
+// A one-time email link can be exchanged for a short-lived member session.
+model WaitlistAccessToken {
+  id        String            @id @default(cuid())
+  memberId  String
+  tokenHash String            @unique
+  purpose   AccessTokenPurpose
+  expiresAt DateTime
+  usedAt    DateTime?
+  revokedAt DateTime?
+  createdAt DateTime          @default(now())
+
+  member WaitlistMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId, purpose, expiresAt])
+  @@map("waitlist_access_token")
+}
+
+// Store only a hash of the opaque token placed in the HttpOnly cookie.
+model WaitlistMemberSession {
+  id         String   @id @default(cuid())
+  memberId   String
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  lastUsedAt DateTime?
+  createdAt  DateTime @default(now())
+
+  member WaitlistMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId, expiresAt])
+  @@index([expiresAt])
+  @@map("waitlist_member_session")
+}
+
+// A referral row is created only after the referred email is verified.
+model Referral {
+  id               String   @id @default(cuid())
+  referrerId       String?
+  referredMemberId String   @unique
+  codeUsed         String
+  qualifiedAt      DateTime @default(now())
+  createdAt        DateTime @default(now())
+
+  referrer WaitlistMember? @relation("ReferralReferrer", fields: [referrerId], references: [id], onDelete: SetNull)
+  referred WaitlistMember @relation("ReferralReferred", fields: [referredMemberId], references: [id], onDelete: Cascade)
+
+  @@index([referrerId, qualifiedAt])
+  @@map("referral")
+}
+
+model FoundingAward {
+  id                     String           @id @default(cuid())
+  memberId               String
+  track                  FoundingTrack
+  kind                   FoundingAwardKind
+  threshold              Int?
+  source                 AwardSource
+  referralCountAtAward   Int?
+  awardedByAdminId       String?
+  awardedAt              DateTime         @default(now())
+
+  member      WaitlistMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  awardedBy   User?          @relation("AwardAssigner", fields: [awardedByAdminId], references: [id], onDelete: SetNull)
+
+  @@unique([memberId, track, kind])
+  @@index([track, kind, awardedAt])
+  @@map("founding_award")
+}
+
+model UpdatePost {
+  id          String       @id @default(cuid())
+  title       String
+  slug        String       @unique
+  excerpt     String?
+  body        String       @db.Text
+  status      UpdateStatus @default(DRAFT)
+  publishedAt DateTime?
+  authorId    String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  author User @relation("UpdateAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([status, publishedAt])
+  @@map("update_post")
+}
+
+model EmailCampaign {
+  id                 String              @id @default(cuid())
+  name               String
+  subject            String
+  status             EmailCampaignStatus @default(DRAFT)
+  audienceFilter     Json
+  provider           String              @default("BREVO")
+  providerCampaignId String?
+  createdByAdminId   String
+  sentAt             DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  createdBy User @relation("CampaignCreator", fields: [createdByAdminId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@map("email_campaign")
+}
+
+model AdminAuditLog {
+  id           String   @id @default(cuid())
+  actorUserId  String
+  action       String
+  entityType   String
+  entityId     String?
+  details      Json?
+  createdAt    DateTime @default(now())
+
+  actor User @relation("AdminAuditActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([actorUserId, createdAt])
+  @@index([entityType, entityId])
+  @@map("admin_audit_log")
+}
+
+// Privacy-conscious funnel events: no raw IP address or email address here.
+model WaitlistAnalyticsEvent {
+  id                  String             @id @default(cuid())
+  eventType           AnalyticsEventType
+  memberId            String?
+  anonymousVisitorKey String?
+  source              String?
+  path                String?
+  createdAt           DateTime           @default(now())
+
+  member WaitlistMember? @relation(fields: [memberId], references: [id], onDelete: SetNull)
+
+  @@index([eventType, createdAt])
+  @@index([memberId, createdAt])
+  @@index([anonymousVisitorKey, createdAt])
+  @@map("waitlist_analytics_event")
+}
+
+// Atomic fixed-window rate limiting that works on serverless (no in-memory state).
+// Keys are HMAC-hashed (e.g. "start:ip:<hash>") so raw IPs/emails are never stored.
+model RateLimit {
+  key         String   @id
+  count       Int      @default(0)
+  windowStart DateTime @default(now())
+
+  @@index([windowStart])
+  @@map("rate_limit")
+}

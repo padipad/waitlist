@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ivory: #FFFDF7;
+  --color-cream: #F5EFE3;
+  --color-ink: #252525;
+  --color-muted: #6b6252;
+  --color-line: #EADFC8;
+  --color-gold: #E4A32F;
+  --color-orange: #E87835;
+  --color-leaf: #477A55;
+  --font-serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+html { scroll-behavior: smooth; }
+body { background: var(--color-ivory); color: var(--color-ink); font-family: var(--font-sans); -webkit-text-size-adjust: 100%; }
+h1, h2, h3 { font-family: var(--font-serif); letter-spacing: -0.01em; }
+
+:focus-visible { outline: 3px solid var(--color-orange); outline-offset: 2px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 48px; padding: .75rem 1.4rem; border-radius: 999px; font-weight: 700; transition: transform .15s, background .15s; cursor: pointer; }
+.btn:active { transform: scale(.98); }
+.btn-primary { background: var(--color-ink); color: var(--color-ivory); }
+.btn-primary:hover { background: #000; }
+.btn-gold { background: var(--color-gold); color: var(--color-ink); }
+.btn-gold:hover { background: #CC8F22; }
+.btn-ghost { border: 2px solid var(--color-ink); color: var(--color-ink); background: transparent; }
+.btn-ghost:hover { background: var(--color-cream); }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.field { width: 100%; min-height: 48px; padding: .7rem 1rem; border: 2px solid var(--color-line); border-radius: 14px; background: #fff; font-size: 1rem; }
+.field:focus { border-color: var(--color-ink); outline: none; box-shadow: 0 0 0 3px #E4A32F55; }
+.chip { min-height: 44px; padding: .5rem 1rem; border-radius: 999px; border: 2px solid var(--color-line); background: #fff; font-size: .95rem; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--color-ink); color: var(--color-ivory); border-color: var(--color-ink); }
+.card { background: #fff; border: 1px solid var(--color-line); border-radius: 20px; }
+.label { display: block; font-weight: 700; font-size: .95rem; margin-bottom: .4rem; }
+.hint { color: var(--color-muted); font-size: .875rem; }
+
+/* ---- Micro-interactions (hover only where a real pointer exists; touch gets press feedback) ---- */
+.btn { transition: transform .18s cubic-bezier(.22,1,.36,1), box-shadow .25s, background .15s; }
+@media (hover: hover) {
+  .btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 22px -10px rgba(37,37,37,.45); }
+  .btn-gold:hover:not(:disabled) { box-shadow: 0 10px 22px -8px rgba(228,163,47,.7); }
+  .card-lift:hover { transform: translateY(-5px); box-shadow: 0 18px 32px -18px rgba(37,37,37,.35); border-color: var(--color-gold); }
+  .cover:hover svg { transform: rotate(-1.5deg) scale(1.04); }
+  .chip:hover { border-color: var(--color-ink); }
+  .link-anim:hover::after { transform: scaleX(1); }
+}
+.btn:active:not(:disabled) { transform: scale(.97); }
+.card-lift { transition: transform .3s cubic-bezier(.22,1,.36,1), box-shadow .3s, border-color .3s; }
+.cover svg { transition: transform .4s cubic-bezier(.22,1,.36,1); }
+.chip { transition: background .15s, color .15s, border-color .15s, transform .12s; }
+.chip:active { transform: scale(.95); }
+.link-anim { position: relative; }
+.link-anim::after { content: ""; position: absolute; left: 0; right: 0; bottom: -3px; height: 2px; background: var(--color-orange); transform: scaleX(0); transform-origin: left; transition: transform .3s cubic-bezier(.22,1,.36,1); }
+.field { transition: border-color .15s, box-shadow .2s; }
+
+/* ---- Intro gate (see components/IntroGate.tsx) ---- */
+html.pp-intro-active { overflow: hidden; }
+html.pp-intro-active [data-intro-anim] { opacity: 0; }
+html.pp-intro-done #pp-intro { display: none; }
+
+/* Intro sizing: driven by BOTH width and height so the logo, wordmark and tagline never collide on short
+   screens (landscape phones, small laptop windows). Each rule lists a vh fallback, then dvh for browsers
+   whose address bar changes the visible height. env(safe-area-*) keeps clear of notches/home bars. */
+.intro-stage { gap: 2vh; gap: 2dvh; padding-top: max(3.5rem, env(safe-area-inset-top)); padding-bottom: max(4.5rem, calc(env(safe-area-inset-bottom) + 3.5rem)); }
+.intro-mark { width: min(62vw, 280px, 34vh); width: min(62vw, 280px, 34dvh); }
+.intro-word { margin-top: 1.5vh; margin-top: 1.5dvh; line-height: 1.05; font-size: clamp(1.75rem, min(8vh, 13vw), 4rem); font-size: clamp(1.75rem, min(8dvh, 13vw), 4rem); }
+.intro-tag { max-width: 28rem; font-size: clamp(0.8rem, 2.4vh, 1.125rem); font-size: clamp(0.8rem, 2.4dvh, 1.125rem); }
+.intro-hint { position: absolute; bottom: max(1rem, env(safe-area-inset-bottom)); }
+@media (min-width: 1600px) and (min-height: 900px) { .intro-mark { width: min(24vw, 340px, 38dvh); } .intro-word { font-size: clamp(2rem, min(8dvh, 6vw), 5rem); } }
+@media (max-height: 400px) { .intro-hint span { display: none; } .intro-stage { padding-bottom: 3rem; } }
+
+/* Anchor jumps (#contact, #faq …) land below the sticky header instead of under it. */
+section[id] { scroll-margin-top: 5rem; }
